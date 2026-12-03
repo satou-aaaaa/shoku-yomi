@@ -1902,7 +1902,7 @@ function paintWhy() {
 function chooseWhy(x) {
   if (cur.done || cur.step !== 2) return;
   if (!same(load().runs[MODE])) { toast("別の画面で先に進んでいます"); return play(); }
-  if (x !== cur.P.grp) { if (cur.w2.includes(x)) return; buzz(40); cur.w2.push(x); keep(); paintWhy(); $("msg").className = "msg bad"; $("msg").textContent = "✕ ちがいます。日を数えるのか、春分・秋分か、太陽の位置か、考えてみましょう。"; return; } // まちがえたら、考える向きを言う
+  if (x !== cur.P.grp) { if (cur.w2.includes(x)) return; buzz(40); cur.w2.push(x); keep(); paintWhy(); $("msg").className = "msg bad"; $("msg").textContent = "✕ ちがいます。日食（新月のころ・月の影）か月食（満月のころ・地球の影）か、本影か半影か、考えてみましょう。"; return; } // まちがえたら、考える向きを言う
   const b = document.querySelector(`.why button[data-g="${x}"]`); if (b) b.classList.add("ok");
   solved();
 }

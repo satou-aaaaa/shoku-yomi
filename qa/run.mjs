@@ -121,7 +121,7 @@ check("乱数は sort の比較の中で引かない（ブラウザで引く回�
 check("言い方：「絶対」と言い切らない", !/絶対に安全|絶対に来ない|必ず上陸/.test(gameOwn(html) + gen + readme));
 { const howto = (html.match(/<dialog id="howto"[\s\S]*?<\/dialog>/) || [""])[0], ab = (html.match(/function about\(\)[\s\S]*?\n}/) || [""])[0], dis = (t) => /日時や見える場所/.test(t) && /最新の情報で確かめて/.test(t);
   check("言い方：遊び方・「このゲームについて」・README のどれにも、次の日食・月食の日時や見える場所は最新の情報で確かめることがある", dis(howto) && dis(ab) && dis(readme), `遊び方 ${dis(howto)}・について ${dis(ab)}・README ${dis(readme)}`); }
-check("写し元（雑節よみ）の言葉が残っていない（game-dev.md A 手順5）", !/雑節|節分|彼岸|土用|八十八夜|立春|暦Wiki|zassetsu|zsy-|ZSY/.test(gameOwn(html).replace(/<!-- a11y:begin[\s\S]*?a11y:end -->/, "").replace(/<!-- store:begin[\s\S]*?store:end -->/, "") + gen + readme));
+check("写し元（雑節よみ）の言葉が残っていない（game-dev.md A 手順5）", !/雑節|節分|彼岸|土用|八十八夜|立春|春分|秋分|日を数える|太陽黄経|暦Wiki|zassetsu|zsy-|ZSY/.test(gameOwn(html).replace(/<!-- a11y:begin[\s\S]*?a11y:end -->/, "").replace(/<!-- store:begin[\s\S]*?store:end -->/, "") + gen + readme));
 check("画面にお笑いの言葉を入れない（本物っぽく）", !/お笑い|ギャグ|ツッコミ|なんでやねん|（うそ）/.test(html + gen));
 check("引き継ぎ：transfer.js をゲームの script より前に、このゲームの記録のキー（記録・文字・復習）だけで読む・depth.js も前に読む", /<script src="transfer\.js" data-game="shoku-yomi" data-keys="ngs-v1,ngs-fs,ngs-depth"><\/script>\s*<script src="depth\.js" data-game="shoku-yomi" data-key="ngs-depth"><\/script>\s*<\/head>/.test(html) && html.indexOf('src="transfer.js"') < html.indexOf('src="data.js"') && /data-hk/.test(html) && existsSync(path.join(root, "transfer.js")));
 check("好きなだけ遊べる：チケット・回数の上限・🔒で開くモードを入れない（game-dev.md F1・F2）", !/🎫|チケット|すると開く|🔒/.test(gameOwn(html)) && !/\blife\b|ELIFE/.test(gameOwn(html)));
@@ -424,7 +424,7 @@ try {
     const wg = await q.evaluate(() => Object.keys(__nm.G.GROUPS).find((x) => x !== __nm.cur().P.grp));
     await q.click(`.why button[data-g="${wg}"]`);
     check("2段目でまちがえると ✕ ちがう（破線）・もう一度選べる", await q.locator(".why button.ng").count() === 1 && (await q.textContent("#msg")).includes("✕"));
-    check("2段目でまちがえると、考える向き（日を数える・春分秋分・太陽の位置）が出る", (await q.textContent("#msg")).includes("春分・秋分"));
+    check("2段目でまちがえると、考える向き（月の影か地球の影か・本影か半影か）が出る", (await q.textContent("#msg")).includes("地球の影") && (await q.textContent("#msg")).includes("本影か半影か"));
     await q.click("#hint");
     const ng1 = await q.locator(".why button:disabled").count();
     check("2段目のヒントは、まちがえた目安とは別のちがう目安を消す（★を使って何も消えないことが無い。2026-11-11 CodeRabbit）", ng1 === 2 && await q.locator(".why button:not(:disabled)").count() === 2, ng1);
