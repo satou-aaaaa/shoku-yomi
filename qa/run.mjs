@@ -117,6 +117,7 @@ const SRC_RE = /^https:\/\/eco\.mtk\.nao\.ac\.jp\/koyomi\/faq\/(solar|lunar)_ecl
     }
     check("上級は前の日の上級と同じ種類が15%以下（今日のむずかしいとも別）", rep / tot <= 0.15 && bad2.length === 0, `${(100 * rep / tot).toFixed(1)}%・${bad2.slice(0, 3).join(",")}`);
     check("上級を変えても、2か月のうちにむずかしい種類が全部出る", G.kindsOf(2).every((k) => seen.has(k)), [...seen].join());
+    check("ずっと先の日（2045-12-30・2100-01-01）でも、深い再帰にならず上級が作れて、前の日の上級と重ならない", ["2045-12-30", "2100-01-01"].every((d) => { const x = G.hardTags(d).map((t) => t.split("|")[0]), y = G.hardTags(new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10)).map((t) => t.split("|")[0]); return x.length === 3 && x.filter((k) => y.includes(k)).length <= 1; }));
   }
 }
 

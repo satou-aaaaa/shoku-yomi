@@ -172,28 +172,36 @@
   const HARD_FROM = "2026-12-26", hardMemo = new Map();
   const isNew = (date) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= HARD_FROM;
   const dayBefore = (date) => new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10);
-  const prevHard = (date) => { const p = dayBefore(date); return isNew(p) ? hardKinds(p) : oldHard(p); };
   function oldDaily(date) {
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
   function oldHard(date) {
     const dh = oldDaily(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
-    return h.map((id, i) => `${id}|${date}:h${i}`).map((t) => t.split("|")[0]);
-  }
-  function newDaily(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1), pv = prevHard(date);
-    return [...e, ...n, ...pickN(rng(seedOf("dh:" + date)), pv.length ? pv : h, 1)].map((id, i) => `${id}|${date}:d${i}`);
-  }
-  function hardKinds(date) {
-    if (!isNew(date)) return oldHard(date);
-    if (hardMemo.has(date)) return hardMemo.get(date);
-    const pv = prevHard(date), dh = newDaily(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), pool = kindsOf(2).filter((x) => x !== dh);
-    const h = [...pickN(R, pool.filter((x) => !pv.includes(x)), 3), ...pickN(R, pool.filter((x) => pv.includes(x)), 3)].slice(0, 3);
-    hardMemo.set(date, h);
     return h;
   }
-  function dailyTags(date) { return isNew(date) ? newDaily(date) : oldDaily(date); }
+  // 今日のむずかしい1問（前の日の上級の種類から）と、今日の上級3問（前の日の上級に出ていない種類から先に）
+  const newDh = (date, pv) => pickN(rng(seedOf("dh:" + date)), pv, 1)[0];
+  const newHard = (date, pv, dh) => {
+    const R = rng(seedOf("hard:" + date)), pool = kindsOf(2).filter((x) => x !== dh);
+    return [...pickN(R, pool.filter((x) => !pv.includes(x)), 3), ...pickN(R, pool.filter((x) => pv.includes(x)), 3)].slice(0, 3);
+  };
+  // 上級の種類（前の日から順に求める。深い再帰にしないよう、まだ覚えていない日を HARD_FROM の側へたどってから順に進める）
+  function hardKinds(date) {
+    if (!isNew(date)) return oldHard(date);
+    if (!hardMemo.has(date)) {
+      const todo = []; let d = date;
+      while (isNew(d) && !hardMemo.has(d)) { todo.push(d); d = dayBefore(d); }
+      let pv = isNew(d) ? hardMemo.get(d) : oldHard(d);
+      for (let i = todo.length - 1; i >= 0; i--) { pv = newHard(todo[i], pv, newDh(todo[i], pv)); hardMemo.set(todo[i], pv); }
+    }
+    return hardMemo.get(date);
+  }
+  function dailyTags(date) {
+    if (!isNew(date)) return oldDaily(date);
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), pv = hardKinds(dayBefore(date));
+    return [...e, ...n, newDh(date, pv)].map((id, i) => `${id}|${date}:d${i}`);
+  }
   function hardTags(date) { return hardKinds(date).map((id, i) => `${id}|${date}:h${i}`); }
 
   const NGS = { KINDS, BY, GROUPS, GRP_WHY, LV, SRC, TERMS, ORGS: TERMS, PAIR, MEDIA, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
