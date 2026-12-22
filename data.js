@@ -45,6 +45,20 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 数の選び肢は、2026-12-24 以降の日と練習だけ「正解より小さい選び肢の数」をどれも同じ割合にする（正解がいつも大きさの真ん中、をなくす。過去の日の問題は変えない）
+  let FRESH = false;
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) * (ms[0].endsWith("万") ? 1e4 : 1) : NaN; };
+  function wrongOf(R, ans, ws, n) {
+    const u = [...new Set(ws)].filter((x) => x !== ans), byNum = new Map(u.map((x) => [numOf(x), x]));
+    if (!FRESH || typeof ans !== "string" || !Number.isFinite(numOf(ans)) || byNum.has(NaN) || byNum.size !== u.length || byNum.size < n || byNum.has(numOf(ans))) return pickN(R, ws, n);
+    return wrongByRank(R, numOf(ans), [...byNum.keys()], n).map((v) => byNum.get(v));
+  }
   const MEDIA = { setsumei: "説明", mikata: "見え方", riyu: "起こるわけ", fact: "日食・月食の決まり" };
 
   // 言葉の選び肢：やさしいは3つ、ふつう・むずかしいは4つ。むずかしいはまぎらわしい相手（PAIR）を必ず入れる
@@ -68,13 +82,14 @@
   const Q = (c) => [`${c}。これは？`, `「${c}」。どれ？`, `${c}。当てはまるのは？`, `${c}。何という？`];
 
   // 決まりの問題。ans：答え、ws：まちがいの選び肢の候補（やさしいは2つ、ほかは3つ使う）、sit：問いの言い方、s：出典
-  function fact(sit, ans, ws) {
+  // more：数の選び肢で、正解が大きさの真ん中ばかりにならないよう足した候補（2026-12-24 以降の日と練習だけ使う。過去の日の問題は変えない）
+  function fact(sit, ans, ws, more = []) {
     return (R, lv) => {
-      const si = ri(R, 0, sit.length - 1), ds = pickN(R, ws, lv === 0 ? 2 : 3);
-      return { type: "fact", media: MEDIA.fact, q: sit[si], opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => ws.indexOf(d)).join(".")}` };
+      const all = FRESH ? ws.concat(more) : ws, si = ri(R, 0, sit.length - 1), ds = wrongOf(R, ans, all, lv === 0 ? 2 : 3);
+      return { type: "fact", media: MEDIA.fact, q: sit[si], opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => all.indexOf(d)).join(".")}` };
     };
   }
-  const F = (id, lv, s, name, look, key, why, sit, ans, ws) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws) });
+  const F = (id, lv, s, name, look, key, why, sit, ans, ws, more) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws, more) });
   const WN = "国立天文台「日食」のページでは、", WG = "国立天文台「月食」のページでは、";
 
   const KINDS = [
@@ -133,7 +148,7 @@
       WN + "月の本影に入るところでは中心食が、それ以外の地点では部分日食になるとしています。", Q("月の本影からはずれた地点で見える日食")),
     F("katamuki", 2, "nisshoku", "月の軌道は5.1度ほど傾く", "10度より小さいです。", "月の軌道は太陽（地球）の軌道に対して5.1度ほど傾いています。",
       WN + "月の軌道は太陽（地球）の軌道に対して5.1度ほど傾いているため、朔のたびに日食がおこるわけではないとしています。",
-      ["月の軌道は、太陽（地球）の軌道に対して何度ほど傾いている？", "月の通り道の傾きは、どれくらい？", "月の軌道の傾きは、およそ何度？"], "5.1度ほど", ["0度", "1.5度ほど", "23.4度ほど", "45度ほど", "90度"]),
+      ["月の軌道は、太陽（地球）の軌道に対して何度ほど傾いている？", "月の通り道の傾きは、どれくらい？", "月の軌道の傾きは、およそ何度？"], "5.1度ほど", ["0度", "1.5度ほど", "23.4度ほど", "45度ほど", "90度"], ["0.5度ほど", "3度ほど"]),
     F("maitsuki", 2, "nisshoku", "新月のたびには起こらない", "通り道どうしの関係です。", "月の軌道が傾いているので、朔（新月）のたびに日食が起こるわけではありません。",
       WN + "月の軌道は太陽（地球）の軌道に対して傾いているため、朔のたびに日食がおこるわけではないとしています。",
       ["新月のたびに日食が起こらないのは、なぜ？", "日食が毎月は起こらないわけは？", "朔のたびに日食にならないのは、なぜ？"], "月の軌道が傾いているから", ["月が地球から遠すぎるから", "新月は昼に見えないから", "太陽が小さすぎるから", "雲が太陽を隠すから"]),
@@ -161,6 +176,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
+    FRESH = freshTag(tag, "2026-12-24");
     const p = k.make(rng(seedOf(tag)), k.lv);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: k.grp ? GRP_WHY[k.grp] : "", src: k.src.map((s) => SRC[s]), ...p };
   }
