@@ -19,8 +19,8 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "kr1:1:2.6,gk1:1:5.1,doko:2:2.0.1,kakusu:2:0.2.1,kn3:3:1.6.5,gb2:0:4.3.0,honei:1:0.1.3,katamuki:0:3.2.4;kr1:1:5.0,gk1:1:3.2,bn2:1:1.5.4,shingetsu:2:0.3.2,kn3:3:1.4.2,katamuki:1:0.2.4,kr3:1:0.6.4,chushin:0:0.3.2;kn1:3:4.5,gb1:0:6.0,kr2:0:4.6.2,bn1:3:0.3.1,gb2:2:4.0.3,kr3:0:0.4.5,gk2:3:5.2.1,chushin:1:0.3.2"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方は足すだけでも変わる）
-const PINQ = "58854ecb470548e8"; // 過去の日の問題文・選び肢の並び・答え・2段目の印（sha256 の頭16字）
+const PINS = "kr1:1:2.6,gk1:1:5.1,doko:2:2.0.1,kakusu:2:0.2.1,kn3:3:1.6.5,gb2:0:4.3.0,honei:1:0.1.3,katamuki:0:3.2.4;kr1:1:5.0,gk1:1:3.2,bn2:1:1.5.4,shingetsu:2:0.3.2,kn3:3:1.4.2,katamuki:1:0.2.4,kr3:1:0.6.4,chushin:0:0.3.2;gb1:0:2.1,kn1:3:4.5,gh2:1:0.1.2,kakusu:1:2.0.1,gk2:0:5.6.1,kosaten:2:2.0.3,maitsuki:0:0.2.3,bn3:3:5.6.1"; // 過去の日の問題の印（変わったら過去の日の問題が変わった印。種類・言い方は足すだけでも変わる）
+const PINQ = "53680fb43bffb884"; // 過去の日の問題文・選び肢の並び・答え・2段目の印（sha256 の頭16字）
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // 日食・月食の表（ゲームとは別に書いた表。data.js の答えがこれと合うかを見る）
 // 出典：国立天文台 暦計算室「こよみ用語解説」の日食・月食のページ（2026-12-03 に読んだ）
@@ -99,12 +99,25 @@ const SRC_RE = /^https:\/\/eco\.mtk\.nao\.ac\.jp\/koyomi\/faq\/(solar|lunar)_ecl
   check("2か月のうちに27種類が全部出る・前の日と同じ組の日が少ない", cover.size === 27 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-12-03 に作ったもの）
   // 1問目だけでなく、いくつかの日の5問と上級3問の全部（種類と言い方・選び肢の印）を見る（種類や言い方を足すと、全部の日の問題が変わるため。shigaisen-yomi #1 の CodeRabbit）
-  const snap = ["2026-12-03", "2026-12-04", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}`; }).join(",")).join(";");
-  check("過去の日（2026-12-03・12-04・2027-01-01）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
+  const snap = ["2026-12-03", "2026-12-04", "2026-12-25"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}`; }).join(",")).join(";");
+  check("過去の日（2026-12-03・12-04・2026-12-25）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
   // 表に出る問題文・選び肢の並び・答え・2段目も見る（言い回しだけを直しても印が変わらないため。CodeRabbit uruu-yomi #1・shoku-yomi #1）
-  const shown = ["2026-12-03", "2026-12-04", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return [P.q, P.opts.join("/"), P.ans, P.grp || ""].join("|"); }).join("\n")).join("\n");
+  const shown = ["2026-12-03", "2026-12-04", "2026-12-25"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return [P.q, P.opts.join("/"), P.ans, P.grp || ""].join("|"); }).join("\n")).join("\n");
   const pinq = createHash("sha256").update(shown).digest("hex").slice(0, 16);
   check("過去の日の5問と上級3問の問題文・選び肢の並び・答え・2段目が作ったときのまま", pinq === PINQ, pinq);
+  // 上級が前の日の上級と同じ種類にならない（2026-12-26 から。それまでの日は作ったときのまま。2026-12-22 に上級の38〜56%が前の日と同じ種類だったのを直した）
+  {
+    const FROM = Date.parse("2026-12-26"); let rep = 0, tot = 0, prevK = null; const bad2 = [], seen = new Set();
+    for (let i = -1; i < 365 * 3; i++) {
+      const d = new Date(FROM + i * 864e5).toISOString().slice(0, 10), hk = G.hardTags(d).map((t) => t.split("|")[0]), dk = G.dailyTags(d)[4].split("|")[0];
+      if (hk.length !== 3 || new Set(hk).size !== 3 || hk.includes(dk)) bad2.push(d);
+      if (i >= 0 && prevK) for (const k of hk) { tot++; if (prevK.includes(k)) rep++; }
+      if (i >= 0 && i < 60) { hk.forEach((k) => seen.add(k)); seen.add(dk); }
+      prevK = hk;
+    }
+    check("上級は前の日の上級と同じ種類が15%以下（今日のむずかしいとも別）", rep / tot <= 0.15 && bad2.length === 0, `${(100 * rep / tot).toFixed(1)}%・${bad2.slice(0, 3).join(",")}`);
+    check("上級を変えても、2か月のうちにむずかしい種類が全部出る", G.kindsOf(2).every((k) => seen.has(k)), [...seen].join());
+  }
 }
 
 // ---- 2. ファイルの中身 ----

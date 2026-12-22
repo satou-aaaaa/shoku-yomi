@@ -166,14 +166,35 @@
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
 
-  function dailyTags(date) {
+  // 上級が前の日の上級と同じ種類にならないようにする（2026-12-22 ブラッシュアップ。上級の38〜56%が前の日と同じ種類だった）。
+  // HARD_FROM 以降の日だけ：今日のむずかしい1問を「前の日の上級に出た種類」から選び（上級から外れる）、上級3問は前の日の上級に出ていない種類から先に選ぶ。
+  // HARD_FROM より前の日は、これまでの選び方のまま（過去の日の問題を変えない）。前の日の上級は HARD_FROM から順に求めて覚える
+  const HARD_FROM = "2026-12-26", hardMemo = new Map();
+  const isNew = (date) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= HARD_FROM;
+  const dayBefore = (date) => new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10);
+  const prevHard = (date) => { const p = dayBefore(date); return isNew(p) ? hardKinds(p) : oldHard(p); };
+  function oldDaily(date) {
     const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
     return [...e, ...n, ...h].map((id, i) => `${id}|${date}:d${i}`);
   }
-  function hardTags(date) {
-    const dh = dailyTags(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
-    return h.map((id, i) => `${id}|${date}:h${i}`);
+  function oldHard(date) {
+    const dh = oldDaily(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    return h.map((id, i) => `${id}|${date}:h${i}`).map((t) => t.split("|")[0]);
   }
+  function newDaily(date) {
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), n = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1), pv = prevHard(date);
+    return [...e, ...n, ...pickN(rng(seedOf("dh:" + date)), pv.length ? pv : h, 1)].map((id, i) => `${id}|${date}:d${i}`);
+  }
+  function hardKinds(date) {
+    if (!isNew(date)) return oldHard(date);
+    if (hardMemo.has(date)) return hardMemo.get(date);
+    const pv = prevHard(date), dh = newDaily(date)[4].split("|")[0], R = rng(seedOf("hard:" + date)), pool = kindsOf(2).filter((x) => x !== dh);
+    const h = [...pickN(R, pool.filter((x) => !pv.includes(x)), 3), ...pickN(R, pool.filter((x) => pv.includes(x)), 3)].slice(0, 3);
+    hardMemo.set(date, h);
+    return h;
+  }
+  function dailyTags(date) { return isNew(date) ? newDaily(date) : oldDaily(date); }
+  function hardTags(date) { return hardKinds(date).map((id, i) => `${id}|${date}:h${i}`); }
 
   const NGS = { KINDS, BY, GROUPS, GRP_WHY, LV, SRC, TERMS, ORGS: TERMS, PAIR, MEDIA, kindsOf, seedOf, rng, make, keyOf, dailyTags, hardTags, pickN };
   if (typeof module !== "undefined" && module.exports) module.exports = NGS; else root.NGS = NGS;
