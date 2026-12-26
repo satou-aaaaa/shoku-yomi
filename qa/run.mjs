@@ -100,6 +100,13 @@ const SRC_RE = /^https:\/\/eco\.mtk\.nao\.ac\.jp\/koyomi\/faq\/(solar|lunar)_ecl
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-12-03 に作ったもの）
   // 1問目だけでなく、いくつかの日の5問と上級3問の全部（種類と言い方・選び肢の印）を見る（種類や言い方を足すと、全部の日の問題が変わるため。shigaisen-yomi #1 の CodeRabbit）
   const snap = ["2026-12-03", "2026-12-04", "2026-12-25"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}`; }).join(",")).join(";");
+  // 言葉で当たらない：2026-12-28 の日から、「どこからでも」の問いのまちがいの選び肢にも「でも」が入る。過去の日の問題は変えない
+  {
+    let all = 0, wrongWith = 0, old = 0;
+    for (let i = 0; i < 40; i++) { const P = G.make(`doko|2026-12-28:x${i}`); all++; if (P.opts.some((o) => o.includes("でも") && o !== P.ans)) wrongWith++; }
+    for (let i = 0; i < 10; i++) { const P = G.make(`doko|2026-12-25:x${i}`); if (P.opts.some((o) => o.includes("でも") && o !== P.ans)) old++; }
+    check("言葉で当たらない：2026-12-28 の日から、「月が昇っていればどこからでも」の問いのまちがいの選び肢にも「でも」が入る（過去の日は変えない）", wrongWith >= all * 0.6 && old === 0, `${wrongWith}/${all}・過去の日 ${old}`);
+  }
   check("過去の日（2026-12-03・12-04・2026-12-25）の5問と上級3問が作ったときのまま（種類・言い方を足す・並べ替える・消すと変わる）", snap === PINS, snap);
   // 表に出る問題文・選び肢の並び・答え・2段目も見る（言い回しだけを直しても印が変わらないため。CodeRabbit uruu-yomi #1・shoku-yomi #1）
   const shown = ["2026-12-03", "2026-12-04", "2026-12-25"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return [P.q, P.opts.join("/"), P.ans, P.grp || ""].join("|"); }).join("\n")).join("\n");
