@@ -52,7 +52,7 @@
   function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
   // part:freshTag:end
   // 数の選び肢は、2026-12-24 以降の日と練習だけ「正解より小さい選び肢の数」をどれも同じ割合にする（正解がいつも大きさの真ん中、をなくす。過去の日の問題は変えない）
-  let FRESH = false;
+  let FRESH = false, CUE = false; // CUE：2026-12-28 以降の日と練習だけ「でも」「必ず」などの言葉を、まちがいの選び肢にも入れる（言葉で当たらないように。過去の日は変えない）
   const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) * (ms[0].endsWith("万") ? 1e4 : 1) : NaN; };
   function wrongOf(R, ans, ws, n) {
     const u = [...new Set(ws)].filter((x) => x !== ans), byNum = new Map(u.map((x) => [numOf(x), x]));
@@ -83,13 +83,13 @@
 
   // 決まりの問題。ans：答え、ws：まちがいの選び肢の候補（やさしいは2つ、ほかは3つ使う）、sit：問いの言い方、s：出典
   // more：数の選び肢で、正解が大きさの真ん中ばかりにならないよう足した候補（2026-12-24 以降の日と練習だけ使う。過去の日の問題は変えない）
-  function fact(sit, ans, ws, more = []) {
+  function fact(sit, ans, ws, more = [], cue = []) {
     return (R, lv) => {
-      const all = FRESH ? ws.concat(more) : ws, si = ri(R, 0, sit.length - 1), ds = wrongOf(R, ans, all, lv === 0 ? 2 : 3);
+      const all = (FRESH ? ws.concat(more) : ws).concat(CUE ? cue : []), si = ri(R, 0, sit.length - 1), ds = wrongOf(R, ans, all, lv === 0 ? 2 : 3);
       return { type: "fact", media: MEDIA.fact, q: sit[si], opts: shuffle(R, [ans, ...ds]), ans, rev: false, v: `${si}:${ds.map((d) => all.indexOf(d)).join(".")}` };
     };
   }
-  const F = (id, lv, s, name, look, key, why, sit, ans, ws, more) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws, more) });
+  const F = (id, lv, s, name, look, key, why, sit, ans, ws, more, cue) => ({ id, lv, a: -1, ans, grp: null, col: "fact", name, look, key, why, src: [s], make: fact(sit, ans, ws, more, cue) });
   const WN = "国立天文台「日食」のページでは、", WG = "国立天文台「月食」のページでは、";
 
   const KINDS = [
@@ -129,7 +129,7 @@
       ["月食で、月が入るのは何の影？", "月食のとき、月を暗くしているのは？", "月食は、月が何の影に入って起こる？"], "地球の影", ["太陽の影", "月自身の影", "雲の影", "金星の影"]),
     F("doko", 1, "gesshoku", "月食は月が見えればどこでも", "日食とはちがいます。", "月食は、月が昇っていればどこからでも同じように見えます。",
       WG + "月食は月が昇っていればどこからでも同じように見えるとしています。",
-      ["月食が見えるのは、どこから？", "月食を見られる場所は？", "月食は、どこにいれば見える？"], "月が昇っていればどこからでも", ["中心食帯の中にいる所だけ", "月の本影に入っている所だけ", "赤道に近い国の中だけ", "太陽が出ている昼の側だけ"]),
+      ["月食が見えるのは、どこから？", "月食を見られる場所は？", "月食は、どこにいれば見える？"], "月が昇っていればどこからでも", ["中心食帯の中にいる所だけ", "月の本影に入っている所だけ", "赤道に近い国の中だけ", "太陽が出ている昼の側だけ"], undefined, ["太陽が出ている昼の側ならどこからでも", "月の本影の下ならどこからでも", "赤道より北ならどこからでも"]),
     F("hikari", 1, "gesshoku", "月は太陽の光で光る", "自分では光りません。", "月は太陽の光を反射して光っています。",
       WG + "月は太陽の光を反射して光っているとしています。",
       ["月が光って見えるのは、なぜ？", "月の光は、どこから来ている？", "月が明るく見えるわけは？"], "太陽の光を反射しているから", ["自分で燃えているから", "地球の光を出しているから", "星の光を集めているから", "月の中に火山があるから"]),
@@ -176,7 +176,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
-    FRESH = freshTag(tag, "2026-12-24");
+    FRESH = freshTag(tag, "2026-12-24"); CUE = freshTag(tag, "2026-12-28");
     const p = k.make(rng(seedOf(tag)), k.lv);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: k.grp ? GRP_WHY[k.grp] : "", src: k.src.map((s) => SRC[s]), ...p };
   }
